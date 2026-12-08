@@ -1,4 +1,4 @@
-﻿const mongoose = require("mongoose");
+const mongoose = require("mongoose");
 
 const parcelSchema = new mongoose.Schema(
   {
@@ -17,6 +17,11 @@ const parcelSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Hub",
       required: [true, "Origin hub is required"],
+    },
+    assignedAgentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+      default: null,
     },
     destinationCity: {
       type: String,

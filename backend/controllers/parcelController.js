@@ -1,6 +1,13 @@
 const Parcel = require("../models/Parcel");
 const Hub = require("../models/Hub");
+const Customer = require("../models/Customer");
 const parcelEvents = require("../events/parcelEvents");
+
+const populateOpsQuery = (query) =>
+  query
+    .populate("originHubId", "name city")
+    .populate("customerId", "name email")
+    .populate("assignedAgentId", "name email");
 
 const computeCharge = (weightKg, serviceType) => {
   const base = 50 + 20 * Number(weightKg);
@@ -80,15 +87,52 @@ const getMyParcels = async (req, res, next) => {
 
 const getAllParcels = async (req, res, next) => {
   try {
-    const parcels = await Parcel.find()
-      .populate("originHubId", "name city")
-      .populate("customerId", "name email")
-      .sort({ createdAt: -1 });
+    const filter = req.user.role === "agent" ? { assignedAgentId: req.user.id } : {};
+    const parcels = await populateOpsQuery(Parcel.find(filter)).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
       count: parcels.length,
       data: parcels,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const assignParcelAgent = async (req, res, next) => {
+  try {
+    const { agentId } = req.body || {};
+    const parcel = await Parcel.findById(req.params.id);
+
+    if (!parcel) {
+      return res.status(404).json({ success: false, message: "Parcel not found." });
+    }
+
+    if (parcel.status === "cancelled") {
+      return res.status(400).json({ success: false, message: "Cancelled parcels cannot be assigned." });
+    }
+
+    if (agentId === null || agentId === "") {
+      parcel.assignedAgentId = null;
+    } else {
+      if (typeof agentId !== "string") {
+        return res.status(400).json({ success: false, message: "Valid agentId is required." });
+      }
+      const agent = await Customer.findById(agentId);
+      if (!agent || agent.role !== "agent") {
+        return res.status(400).json({ success: false, message: "Selected user is not a valid delivery agent." });
+      }
+      parcel.assignedAgentId = agent._id;
+    }
+
+    await parcel.save();
+    const populated = await populateOpsQuery(Parcel.findById(parcel._id));
+
+    return res.status(200).json({
+      success: true,
+      message: parcel.assignedAgentId ? "Parcel assigned to delivery agent." : "Parcel unassigned.",
+      data: populated,
     });
   } catch (error) {
     next(error);
@@ -144,6 +188,17 @@ const updateParcelStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "Parcel not found." });
     }
 
+    if (
+      req.user.role === "agent" &&
+      parcel.assignedAgentId &&
+      parcel.assignedAgentId.toString() !== req.user.id
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "This parcel is assigned to another agent.",
+      });
+    }
+
     if (parcel.status === "cancelled") {
       return res.status(400).json({ success: false, message: "Cancelled parcels cannot be updated." });
     }
@@ -164,9 +219,7 @@ const updateParcelStatus = async (req, res, next) => {
 
     parcel.status = nextStatus;
     await parcel.save();
-    const populated = await Parcel.findById(parcel._id)
-      .populate("originHubId", "name city")
-      .populate("customerId", "name email");
+    const populated = await populateOpsQuery(Parcel.findById(parcel._id));
 
     return res.status(200).json({
       success: true,
@@ -178,4 +231,12 @@ const updateParcelStatus = async (req, res, next) => {
   }
 };
 
-module.exports = { createParcel, getMyParcels, getAllParcels, cancelParcel, updateParcelStatus, computeCharge };
+module.exports = {
+  createParcel,
+  getMyParcels,
+  getAllParcels,
+  cancelParcel,
+  assignParcelAgent,
+  updateParcelStatus,
+  computeCharge,
+};

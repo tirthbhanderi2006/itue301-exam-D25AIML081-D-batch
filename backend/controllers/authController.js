@@ -118,4 +118,21 @@ const login = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login };
+const getAgents = async (req, res, next) => {
+  try {
+    const agents = await Customer.find({ role: "agent" })
+      .select("_id name email phone")
+      .sort({ name: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: agents.length,
+      data: agents,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { register, login, getAgents };
