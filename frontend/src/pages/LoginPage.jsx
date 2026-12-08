@@ -13,9 +13,9 @@ const LoginPage = () => {
 
   useEffect(() => {
     if (token) {
-      navigate("/my-parcels", { replace: true });
+      navigate(role === "agent" ? "/agent" : "/my-parcels", { replace: true });
     }
-  }, [token, navigate]);
+  }, [token, role, navigate]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -39,7 +39,8 @@ const LoginPage = () => {
       } else {
         const res = await api.post("/auth/login", { email: form.email, password: form.password });
         login(res.data.data);
-        navigate("/my-parcels");
+        const loggedInRole = res.data?.data?.customer?.role;
+        navigate(loggedInRole === "agent" ? "/agent" : "/my-parcels");
       }
     } catch (err) {
       setError(err.response?.data?.message || "Something went wrong. Please try again.");
