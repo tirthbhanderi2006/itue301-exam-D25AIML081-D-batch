@@ -1,4 +1,4 @@
-﻿# SwiftParcel Courier Booking & Tracking System (SET A)
+# SwiftParcel Courier Booking & Tracking System (SET A)
 
 ITUE301 - Advanced Web Development Frameworks (Open-Book Practical Examination)  
 Project: SwiftParcel Courier Booking & Tracking System
@@ -81,12 +81,14 @@ VITE_API_URL=http://localhost:5000/api/v1
 |---|---|---|---|
 | POST | `/auth/register` | Public | Register customer (password hashed, role forced to `customer`) |
 | POST | `/auth/login` | Public | Login and receive JWT (`id`, `role`, expiry 1h) |
+| GET | `/auth/agents` | Admin | List delivery agents for parcel assignment |
 | GET | `/hubs` | Public | List hubs (cached, returns `X-Cache`) |
 | PATCH | `/hubs/:id` | Agent / Admin | Toggle hub `isOperational` (invalidates hub cache) |
 | POST | `/parcels` | Customer / Admin | Book parcel (server computes charge + trackingId) |
-| GET | `/parcels` | Agent / Admin | List all parcels for operations dashboard (newest first) |
+| GET | `/parcels` | Agent / Admin | List parcels (admin: all, agent: assigned deliveries) |
 | GET | `/parcels/my` | Customer / Admin | List logged-in user's parcels (newest first) |
 | PATCH | `/parcels/:id/cancel` | Owner / Admin | Cancel own booked parcel |
+| PATCH | `/parcels/:id/assign` | Admin | Assign or unassign a parcel to a delivery agent |
 | PATCH | `/parcels/:id/status` | Agent / Admin | Move parcel status forward only |
 
 ## Business Rules Implemented
@@ -154,7 +156,7 @@ With 3 backend instances, in-memory `node-cache` becomes inconsistent because ea
 | Build | Main JS Bundle | AgentPanel Chunk |
 |---|---|---|
 | Before lazy loading (`AgentPanel` imported directly) | `dist/assets/index-CwkuQUg3.js` = 330.38 kB (gzip 106.78 kB) | None |
-| After lazy loading (`React.lazy` + `Suspense`) | `dist/assets/index-DMQGkoLQ.js` = 332.23 kB (gzip 107.60 kB) | `dist/assets/AgentPanel-CHn_c2DL.js` = 6.23 kB (gzip 1.99 kB) |
+| After lazy loading (`React.lazy` + `Suspense`) | `dist/assets/index-eaz4_Gwu.js` = 332.23 kB (gzip 107.60 kB) | `dist/assets/AgentPanel-tIaWxLmb.js` = 8.44 kB (gzip 2.50 kB) |
 
 **Observation:** After lazy loading, `AgentPanel` is emitted as a separate chunk and is downloaded only when `/agent` is opened (verify in DevTools Network on Slow 3G).
 
