@@ -6,6 +6,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import LoginPage from "./pages/LoginPage";
 import BookParcelPage from "./pages/BookParcelPage";
 import MyParcelsPage from "./pages/MyParcelsPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import "./App.css";
 
 const AgentPanel = lazy(() => import("./pages/AgentPanel"));
@@ -45,6 +46,7 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </main>
           <footer className="footer">
