@@ -110,13 +110,14 @@ VITE_API_URL=http://localhost:5000/api/v1
 - `middleware/errorHandler.js` - 404 handler + global error handler (structured JSON, no stack trace)
 
 ## Frontend Features
-- Pages: `LoginPage`, `BookParcelPage`, `MyParcelsPage`, `NotFoundPage`, lazy-loaded `AgentPanel`
+- Pages: `LandingPage` (`/`), `LoginPage` (`/login`), `BookParcelPage` (`/book`), `MyParcelsPage` (`/my-parcels`), `NotFoundPage`, lazy-loaded `AgentPanel` (`/agent`)
 - Reusable components: `NavBar`, `ParcelCard`, `ProtectedRoute`
 - Global auth state via `AuthContext` (`customer`, `token`, `role`, `login`, `logout`)
 - Protected routes (`/book`, `/my-parcels`) and operations route (`/agent` for `agent` / `admin`)
-- `BookParcelPage` uses controlled inputs and derived live estimated charge (not stored as separate state)
-- `MyParcelsPage` fetches parcels with Bearer token, handles loading/error/401 logout redirect, status filter (client-side), and cancel updates state from PATCH response
-- `AgentPanel` provides Hub Control (`PATCH /api/v1/hubs/:id`) and Parcel Status Management (`GET /api/v1/parcels`, `PATCH /api/v1/parcels/:id/status`)
+- `LandingPage` includes live regional hub status and an interactive shipping rate estimator that carries over to `/book`
+- `BookParcelPage` uses controlled inputs, weight slider + service tier selector, and derived live estimated charge (not stored as separate state)
+- `MyParcelsPage` fetches parcels with Bearer token, handles loading/error/401 logout redirect, interactive KPI status tiles + search + dropdown filter (client-side), and cancel updates state from PATCH response
+- `AgentPanel` provides Hub Control (`PATCH /api/v1/hubs/:id`), Admin-to-Agent assignment (`PATCH /api/v1/parcels/:id/assign`), and Parcel Status Management (`GET /api/v1/parcels`, `PATCH /api/v1/parcels/:id/status`)
 
 ## Task 5 Evidence (Caching + Events + Scaling)
 
@@ -156,7 +157,7 @@ With 3 backend instances, in-memory `node-cache` becomes inconsistent because ea
 | Build | Main JS Bundle | AgentPanel Chunk |
 |---|---|---|
 | Before lazy loading (`AgentPanel` imported directly) | `dist/assets/index-CwkuQUg3.js` = 330.38 kB (gzip 106.78 kB) | None |
-| After lazy loading (`React.lazy` + `Suspense`) | `dist/assets/index-eaz4_Gwu.js` = 332.23 kB (gzip 107.60 kB) | `dist/assets/AgentPanel-tIaWxLmb.js` = 8.44 kB (gzip 2.50 kB) |
+| After lazy loading (`React.lazy` + `Suspense`) | `dist/assets/index-A0v-mMZL.js` = 347.02 kB (gzip 111.08 kB) | `dist/assets/AgentPanel-BVq2pAOC.js` = 10.42 kB (gzip 2.97 kB) |
 
 **Observation:** After lazy loading, `AgentPanel` is emitted as a separate chunk and is downloaded only when `/agent` is opened (verify in DevTools Network on Slow 3G).
 
