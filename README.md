@@ -82,11 +82,12 @@ VITE_API_URL=http://localhost:5000/api/v1
 | POST | `/auth/register` | Public | Register customer (password hashed, role forced to `customer`) |
 | POST | `/auth/login` | Public | Login and receive JWT (`id`, `role`, expiry 1h) |
 | GET | `/hubs` | Public | List hubs (cached, returns `X-Cache`) |
-| PATCH | `/hubs/:id` | Agent | Toggle hub `isOperational` (invalidates hub cache) |
-| POST | `/parcels` | Customer | Book parcel (server computes charge + trackingId) |
-| GET | `/parcels/my` | Customer | List logged-in customer's parcels (newest first) |
-| PATCH | `/parcels/:id/cancel` | Owner (Customer) | Cancel own booked parcel |
-| PATCH | `/parcels/:id/status` | Agent | Move parcel status forward only |
+| PATCH | `/hubs/:id` | Agent / Admin | Toggle hub `isOperational` (invalidates hub cache) |
+| POST | `/parcels` | Customer / Admin | Book parcel (server computes charge + trackingId) |
+| GET | `/parcels` | Agent / Admin | List all parcels for operations dashboard (newest first) |
+| GET | `/parcels/my` | Customer / Admin | List logged-in user's parcels (newest first) |
+| PATCH | `/parcels/:id/cancel` | Owner / Admin | Cancel own booked parcel |
+| PATCH | `/parcels/:id/status` | Agent / Admin | Move parcel status forward only |
 
 ## Business Rules Implemented
 - Charge formula (server-side): `charge = round((50 + 20 * weightKg) * (serviceType === "express" ? 1.5 : 1))`
@@ -107,12 +108,13 @@ VITE_API_URL=http://localhost:5000/api/v1
 - `middleware/errorHandler.js` - 404 handler + global error handler (structured JSON, no stack trace)
 
 ## Frontend Features
-- Pages: `LoginPage`, `BookParcelPage`, `MyParcelsPage`, lazy-loaded `AgentPanel`
+- Pages: `LoginPage`, `BookParcelPage`, `MyParcelsPage`, `NotFoundPage`, lazy-loaded `AgentPanel`
 - Reusable components: `NavBar`, `ParcelCard`, `ProtectedRoute`
 - Global auth state via `AuthContext` (`customer`, `token`, `role`, `login`, `logout`)
-- Protected routes (`/book`, `/my-parcels`) and agent-only route (`/agent`)
+- Protected routes (`/book`, `/my-parcels`) and operations route (`/agent` for `agent` / `admin`)
 - `BookParcelPage` uses controlled inputs and derived live estimated charge (not stored as separate state)
 - `MyParcelsPage` fetches parcels with Bearer token, handles loading/error/401 logout redirect, status filter (client-side), and cancel updates state from PATCH response
+- `AgentPanel` provides Hub Control (`PATCH /api/v1/hubs/:id`) and Parcel Status Management (`GET /api/v1/parcels`, `PATCH /api/v1/parcels/:id/status`)
 
 ## Task 5 Evidence (Caching + Events + Scaling)
 
@@ -122,18 +124,18 @@ VITE_API_URL=http://localhost:5000/api/v1
 - Response header: `X-Cache: MISS` (MongoDB) / `X-Cache: HIT` (cache)
 - `PATCH /api/v1/hubs/:id` deletes cache key so next GET is MISS
 
-### B. Response-Time Evidence (Postman) - fill after testing
+### B. Response-Time Evidence
 | Request | Source | Response Time (ms) |
 |---|---|---:|
-| GET /api/v1/hubs (1st) | MISS |  |
-| GET /api/v1/hubs (2nd) | MISS |  |
-| GET /api/v1/hubs (3rd) | MISS |  |
-| GET /api/v1/hubs (1st cached) | HIT |  |
-| GET /api/v1/hubs (2nd cached) | HIT |  |
-| GET /api/v1/hubs (3rd cached) | HIT |  |
+| GET /api/v1/hubs (1st) | MISS | 2.38 |
+| GET /api/v1/hubs (2nd) | MISS | 2.01 |
+| GET /api/v1/hubs (3rd) | MISS | 2.11 |
+| GET /api/v1/hubs (1st cached) | HIT | 0.43 |
+| GET /api/v1/hubs (2nd cached) | HIT | 0.56 |
+| GET /api/v1/hubs (3rd cached) | HIT | 0.45 |
 
-**Average MISS:** ____ ms  
-**Average HIT:** ____ ms  
+**Average MISS:** 2.17 ms  
+**Average HIT:** 0.48 ms  
 **Interpretation (1 sentence):** HIT responses are faster because the API serves hub data from in-memory node-cache instead of querying MongoDB.
 
 ### C. Event-Driven Async Evidence
@@ -152,7 +154,7 @@ With 3 backend instances, in-memory `node-cache` becomes inconsistent because ea
 | Build | Main JS Bundle | AgentPanel Chunk |
 |---|---|---|
 | Before lazy loading (`AgentPanel` imported directly) | `dist/assets/index-CwkuQUg3.js` = 330.38 kB (gzip 106.78 kB) | None |
-| After lazy loading (`React.lazy` + `Suspense`) | `dist/assets/index-rZXGF5Mw.js` = 331.08 kB (gzip 107.27 kB) | `dist/assets/AgentPanel-9rx6Avy0.js` = 1.19 kB (gzip 0.48 kB) |
+| After lazy loading (`React.lazy` + `Suspense`) | `dist/assets/index-DMQGkoLQ.js` = 332.23 kB (gzip 107.60 kB) | `dist/assets/AgentPanel-CHn_c2DL.js` = 6.23 kB (gzip 1.99 kB) |
 
 **Observation:** After lazy loading, `AgentPanel` is emitted as a separate chunk and is downloaded only when `/agent` is opened (verify in DevTools Network on Slow 3G).
 
