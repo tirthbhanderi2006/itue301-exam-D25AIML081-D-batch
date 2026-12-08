@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api";
 import ParcelCard from "../components/ParcelCard";
@@ -11,7 +11,8 @@ const MyParcelsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [actionMsg, setActionMsg] = useState("");
+  const [actionFeedback, setActionFeedback] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
 
   useEffect(() => {
     const fetchParcels = async () => {
@@ -26,6 +27,10 @@ const MyParcelsPage = () => {
           navigate("/");
           return;
         }
+        if (err.response?.status === 403) {
+          setError(err.response?.data?.message || "Access forbidden.");
+          return;
+        }
         setError("Unable to load your parcels. Please try again.");
       } finally {
         setLoading(false);
@@ -36,22 +41,29 @@ const MyParcelsPage = () => {
   }, [logout, navigate]);
 
   const handleCancel = async (trackingId) => {
-    setActionMsg("");
+    if (cancellingId) return;
+    setActionFeedback(null);
     const target = parcels.find((p) => p.trackingId === trackingId);
     if (!target) return;
 
+    setCancellingId(trackingId);
     try {
       const res = await api.patch(`/parcels/${target._id}/cancel`);
       const updated = res.data.data;
       setParcels((prev) => prev.map((p) => (p._id === updated._id ? updated : p)));
-      setActionMsg(`Parcel ${trackingId} cancelled successfully.`);
+      setActionFeedback({ type: "info", text: `Parcel ${trackingId} cancelled successfully.` });
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
         navigate("/");
         return;
       }
-      setActionMsg(err.response?.data?.message || "Unable to cancel parcel.");
+      setActionFeedback({
+        type: "error",
+        text: err.response?.data?.message || "Unable to cancel parcel.",
+      });
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -84,7 +96,11 @@ const MyParcelsPage = () => {
         </div>
       </div>
 
-      {actionMsg && <div className="alert alert-info">{actionMsg}</div>}
+      {actionFeedback && (
+        <div className={`alert ${actionFeedback.type === "error" ? "alert-error" : "alert-info"}`}>
+          {actionFeedback.text}
+        </div>
+      )}
 
       {loading && <div className="loading-state">Loading your parcels...</div>}
 

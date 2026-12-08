@@ -1,7 +1,11 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api";
+import { useAuth } from "../context/AuthContext";
 
 const BookParcelPage = () => {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const [hubs, setHubs] = useState([]);
   const [form, setForm] = useState({
     originHubId: "",
@@ -19,7 +23,7 @@ const BookParcelPage = () => {
         const res = await api.get("/hubs");
         setHubs(res.data.data || []);
       } catch (err) {
-        setError("Unable to load hubs. Please refresh.");
+        setError(err.response?.data?.message || "Unable to load hubs. Please refresh.");
       }
     };
     fetchHubs();
@@ -32,7 +36,7 @@ const BookParcelPage = () => {
   };
 
   const weight = Number(form.weightKg);
-  const isWeightValid = form.weightKg !== "" && !Number.isNaN(weight) && weight > 0;
+  const isWeightValid = form.weightKg !== "" && Number.isFinite(weight) && weight > 0;
   const estimate = isWeightValid
     ? Math.round((50 + 20 * weight) * (form.serviceType === "express" ? 1.5 : 1))
     : 0;
@@ -45,7 +49,7 @@ const BookParcelPage = () => {
     try {
       const res = await api.post("/parcels", {
         originHubId: form.originHubId,
-        destinationCity: form.destinationCity,
+        destinationCity: form.destinationCity.trim(),
         weightKg: Number(form.weightKg),
         serviceType: form.serviceType,
       });
@@ -53,6 +57,11 @@ const BookParcelPage = () => {
       setSuccess(`Parcel booked successfully! Tracking ID: ${trackingId}`);
       setForm({ originHubId: "", destinationCity: "", weightKg: "", serviceType: "standard" });
     } catch (err) {
+      if (err.response?.status === 401) {
+        logout();
+        navigate("/");
+        return;
+      }
       const msg = err.response?.data?.message || "Failed to book parcel.";
       const details = err.response?.data?.errors;
       setError(details ? `${msg} ${details.join(" ")}` : msg);
@@ -126,7 +135,7 @@ const BookParcelPage = () => {
 
           <div className="estimate-box">
             <span className="estimate-label">Estimated charge:</span>
-            <span className="estimate-value">Rs. {estimate}</span>
+            <span className="estimate-value">₹{estimate}</span>
           </div>
 
           <button type="submit" className="btn btn-primary" disabled={loading}>

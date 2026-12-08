@@ -1,4 +1,4 @@
-﻿import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Suspense, lazy } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import NavBar from "./components/NavBar";
@@ -23,7 +23,7 @@ function App() {
               <Route
                 path="/book"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute allowedRoles={["customer", "admin"]}>
                     <BookParcelPage />
                   </ProtectedRoute>
                 }
@@ -31,7 +31,7 @@ function App() {
               <Route
                 path="/my-parcels"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute allowedRoles={["customer", "admin"]}>
                     <MyParcelsPage />
                   </ProtectedRoute>
                 }
@@ -39,7 +39,7 @@ function App() {
               <Route
                 path="/agent"
                 element={
-                  <ProtectedRoute allowedRoles={["agent"]}>
+                  <ProtectedRoute allowedRoles={["agent", "admin"]}>
                     <Suspense fallback={<div className="loading-state page-container">Loading agent tools...</div>}>
                       <AgentPanel />
                     </Suspense>

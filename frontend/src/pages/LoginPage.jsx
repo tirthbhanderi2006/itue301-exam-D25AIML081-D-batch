@@ -1,24 +1,23 @@
-﻿import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
 
 const LoginPage = () => {
-  const { login, token } = useAuth();
+  const { login, token, role } = useAuth();
   const navigate = useNavigate();
   const [isRegister, setIsRegister] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", password: "", phone: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (token) {
-      navigate(role === "agent" ? "/agent" : "/my-parcels", { replace: true });
-    }
-  }, [token, role, navigate]);
+  if (token) {
+    return <Navigate to={role === "agent" || role === "admin" ? "/agent" : "/my-parcels"} replace />;
+  }
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+    if (error) setError("");
   };
 
   const handleSubmit = async (e) => {
@@ -26,22 +25,19 @@ const LoginPage = () => {
     setError("");
     setLoading(true);
     try {
+      const email = form.email.trim();
       if (isRegister) {
         await api.post("/auth/register", {
-          name: form.name,
-          email: form.email,
+          name: form.name.trim(),
+          email,
           password: form.password,
-          phone: form.phone,
+          phone: form.phone.trim(),
         });
-        const res = await api.post("/auth/login", { email: form.email, password: form.password });
-        login(res.data.data);
-        navigate("/my-parcels");
-      } else {
-        const res = await api.post("/auth/login", { email: form.email, password: form.password });
-        login(res.data.data);
-        const loggedInRole = res.data?.data?.customer?.role;
-        navigate(loggedInRole === "agent" ? "/agent" : "/my-parcels");
       }
+      const res = await api.post("/auth/login", { email, password: form.password });
+      login(res.data.data);
+      const loggedInRole = res.data?.data?.customer?.role;
+      navigate(loggedInRole === "agent" || loggedInRole === "admin" ? "/agent" : "/my-parcels");
     } catch (err) {
       setError(err.response?.data?.message || "Something went wrong. Please try again.");
     } finally {

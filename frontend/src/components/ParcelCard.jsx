@@ -1,4 +1,4 @@
-﻿const STATUS_COLORS = {
+const STATUS_COLORS = {
   booked: { bg: "#e3f2fd", color: "#1565c0", label: "Booked" },
   "in-transit": { bg: "#fff3e0", color: "#ef6c00", label: "In Transit" },
   "out-for-delivery": { bg: "#f3e5f5", color: "#7b1fa2", label: "Out for Delivery" },
@@ -35,7 +35,7 @@ const ParcelCard = ({ trackingId, destinationCity, weightKg, serviceType, status
         </div>
         <div className="parcel-detail">
           <span className="detail-label">Charge</span>
-          <span className="detail-value charge-value">Rs. {charge}</span>
+          <span className="detail-value charge-value">₹{charge}</span>
         </div>
       </div>
       {status === "booked" && (

@@ -1,4 +1,4 @@
-﻿import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const NavBar = () => {
@@ -18,9 +18,9 @@ const NavBar = () => {
       </div>
       <div className="navbar-links">
         {!token && <Link to="/" className="nav-link">Login</Link>}
-        {token && <Link to="/book" className="nav-link">Book Parcel</Link>}
-        {token && <Link to="/my-parcels" className="nav-link">My Parcels</Link>}
-        {token && role === "agent" && <Link to="/agent" className="nav-link">Agent Panel</Link>}
+        {token && (role === "customer" || role === "admin") && <Link to="/book" className="nav-link">Book Parcel</Link>}
+        {token && (role === "customer" || role === "admin") && <Link to="/my-parcels" className="nav-link">My Parcels</Link>}
+        {token && (role === "agent" || role === "admin") && <Link to="/agent" className="nav-link">Agent Panel</Link>}
       </div>
       <div className="navbar-user">
         {token && customer && <span className="user-name">Hi, {customer.name} ({role})</span>}
