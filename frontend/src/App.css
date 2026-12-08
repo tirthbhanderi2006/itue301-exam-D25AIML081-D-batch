@@ -205,6 +205,14 @@ code {
 .hub-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .hub-open { background: #e8f5e9; color: #2e7d32; }
 .hub-closed { background: #fef2f2; color: #b91c1c; }
+.assign-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid #edf2f7;
+}
+.assign-select { flex: 1; min-width: 0; padding: 7px 10px; font-size: 0.85rem; }
 .agent-placeholder { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
 .placeholder-row { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #eef2f7; align-items: flex-start; }
 .placeholder-row:last-child { border-bottom: none; }

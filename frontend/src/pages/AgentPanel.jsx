@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -24,24 +24,59 @@ const AgentPanel = () => {
   const navigate = useNavigate();
   const [hubs, setHubs] = useState([]);
   const [parcels, setParcels] = useState([]);
+  const [agents, setAgents] = useState([]);
+  const [selectedAgents, setSelectedAgents] = useState({});
   const [statusFilter, setStatusFilter] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
+  const isAdmin = role === "admin";
+
+  const fetchOperations = useCallback(async () => {
+    const requests = [api.get("/hubs"), api.get("/parcels")];
+    if (isAdmin) {
+      requests.push(api.get("/auth/agents"));
+    }
+    const [hubsRes, parcelsRes, agentsRes] = await Promise.all(requests);
+    const loadedParcels = parcelsRes.data.data || [];
+    setHubs(hubsRes.data.data || []);
+    setParcels(loadedParcels);
+    if (isAdmin && agentsRes) {
+      setAgents(agentsRes.data.data || []);
+      const initialSelections = {};
+      loadedParcels.forEach((p) => {
+        initialSelections[p._id] = p.assignedAgentId?._id || "";
+      });
+      setSelectedAgents(initialSelections);
+    }
+  }, [isAdmin]);
+
+  const loadOperationsData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      await fetchOperations();
+    } catch (err) {
+      if (err.response?.status === 401) {
+        logout();
+        navigate("/");
+        return;
+      }
+      setError(err.response?.data?.message || "Unable to load operations dashboard.");
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchOperations, logout, navigate]);
+
   useEffect(() => {
-    const loadOperationsData = async () => {
-      setLoading(true);
-      setError("");
+    let active = true;
+    const init = async () => {
       try {
-        const [hubsRes, parcelsRes] = await Promise.all([
-          api.get("/hubs"),
-          api.get("/parcels"),
-        ]);
-        setHubs(hubsRes.data.data || []);
-        setParcels(parcelsRes.data.data || []);
+        await fetchOperations();
       } catch (err) {
+        if (!active) return;
         if (err.response?.status === 401) {
           logout();
           navigate("/");
@@ -49,12 +84,14 @@ const AgentPanel = () => {
         }
         setError(err.response?.data?.message || "Unable to load operations dashboard.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-
-    loadOperationsData();
-  }, [logout, navigate]);
+    init();
+    return () => {
+      active = false;
+    };
+  }, [fetchOperations, logout, navigate]);
 
   const handleToggleHub = async (hubId) => {
     if (busyId) return;
@@ -77,6 +114,40 @@ const AgentPanel = () => {
       setFeedback({
         type: "error",
         text: err.response?.data?.message || "Failed to update hub status.",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAssignAgent = async (parcelId) => {
+    if (busyId) return;
+    setFeedback(null);
+    setBusyId(parcelId);
+    try {
+      const agentId = selectedAgents[parcelId] || null;
+      const res = await api.patch(`/parcels/${parcelId}/assign`, { agentId });
+      const updated = res.data.data;
+      setParcels((prev) => prev.map((p) => (p._id === updated._id ? updated : p)));
+      setSelectedAgents((prev) => ({
+        ...prev,
+        [parcelId]: updated.assignedAgentId?._id || "",
+      }));
+      setFeedback({
+        type: "info",
+        text: updated.assignedAgentId
+          ? `Parcel ${updated.trackingId} assigned to ${updated.assignedAgentId.name}.`
+          : `Parcel ${updated.trackingId} unassigned.`,
+      });
+    } catch (err) {
+      if (err.response?.status === 401) {
+        logout();
+        navigate("/");
+        return;
+      }
+      setFeedback({
+        type: "error",
+        text: err.response?.data?.message || "Failed to assign delivery agent.",
       });
     } finally {
       setBusyId(null);
@@ -111,17 +182,26 @@ const AgentPanel = () => {
     }
   };
 
-  const filteredParcels = statusFilter === "All"
-    ? parcels
-    : parcels.filter((p) => p.status === statusFilter);
+  const filteredParcels = parcels.filter((p) => {
+    if (statusFilter === "All") return true;
+    if (statusFilter === "Unassigned") return !p.assignedAgentId;
+    return p.status === statusFilter;
+  });
 
   return (
     <div className="page-container">
       <div className="page-header row-between">
         <div>
-          <h1>{role === "admin" ? "Operations & Admin Panel" : "Agent Panel"}</h1>
-          <p>Manage parcel status progression and hub operational status.</p>
+          <h1>{isAdmin ? "Operations & Admin Panel" : "Agent Panel"}</h1>
+          <p>
+            {isAdmin
+              ? "Assign parcels to delivery agents, update parcel statuses, and manage hubs."
+              : "View parcels assigned to you, advance delivery statuses, and manage hubs."}
+          </p>
         </div>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={loadOperationsData} disabled={loading}>
+          {loading ? "Refreshing..." : "Refresh"}
+        </button>
       </div>
 
       {feedback && (
@@ -168,11 +248,13 @@ const AgentPanel = () => {
           <section className="panel-card">
             <div className="row-between section-header">
               <div>
-                <h2>All Parcels ({filteredParcels.length})</h2>
+                <h2>
+                  {isAdmin ? `All Parcels (${filteredParcels.length})` : `My Assigned Deliveries (${filteredParcels.length})`}
+                </h2>
                 <p className="muted">Forward-only status flow: booked → in-transit → out-for-delivery → delivered</p>
               </div>
               <div className="filter-wrap">
-                <label htmlFor="agentStatusFilter">Filter by status</label>
+                <label htmlFor="agentStatusFilter">Filter</label>
                 <select
                   id="agentStatusFilter"
                   value={statusFilter}
@@ -180,6 +262,7 @@ const AgentPanel = () => {
                   className="filter-select"
                 >
                   <option value="All">All</option>
+                  {isAdmin && <option value="Unassigned">Unassigned</option>}
                   <option value="booked">booked</option>
                   <option value="in-transit">in-transit</option>
                   <option value="out-for-delivery">out-for-delivery</option>
@@ -191,13 +274,18 @@ const AgentPanel = () => {
 
             {filteredParcels.length === 0 ? (
               <div className="empty-state">
-                <p>No parcels found{statusFilter !== "All" ? ` for status "${statusFilter}"` : ""}.</p>
+                <p>
+                  {isAdmin
+                    ? `No parcels found${statusFilter !== "All" ? ` for filter "${statusFilter}"` : ""}.`
+                    : `No parcels assigned to you${statusFilter !== "All" ? ` for status "${statusFilter}"` : " yet"}.`}
+                </p>
               </div>
             ) : (
               <div className="parcel-grid">
                 {filteredParcels.map((parcel) => {
                   const badge = STATUS_LABELS[parcel.status] || { bg: "#eee", color: "#333", label: parcel.status };
                   const nextStatus = getNextStatus(parcel.status);
+                  const canAssign = isAdmin && parcel.status !== "cancelled";
                   return (
                     <div key={parcel._id} className="parcel-card">
                       <div className="parcel-card-header">
@@ -226,7 +314,42 @@ const AgentPanel = () => {
                           <span className="detail-label">Weight / Charge</span>
                           <span className="detail-value">{parcel.weightKg} kg · ₹{parcel.charge}</span>
                         </div>
+                        <div className="parcel-detail">
+                          <span className="detail-label">Assigned Agent</span>
+                          <span className="detail-value">
+                            {parcel.assignedAgentId ? parcel.assignedAgentId.name : "Unassigned"}
+                          </span>
+                        </div>
                       </div>
+
+                      {canAssign && (
+                        <div className="assign-row">
+                          <select
+                            aria-label={`Assign agent for ${parcel.trackingId}`}
+                            className="filter-select assign-select"
+                            value={selectedAgents[parcel._id] ?? ""}
+                            onChange={(e) =>
+                              setSelectedAgents((prev) => ({ ...prev, [parcel._id]: e.target.value }))
+                            }
+                          >
+                            <option value="">Unassigned</option>
+                            {agents.map((agent) => (
+                              <option key={agent._id} value={agent._id}>
+                                {agent.name} ({agent.email})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={busyId === parcel._id}
+                            onClick={() => handleAssignAgent(parcel._id)}
+                          >
+                            {busyId === parcel._id ? "Saving..." : "Assign"}
+                          </button>
+                        </div>
+                      )}
+
                       {nextStatus && (
                         <div className="parcel-card-footer">
                           <button
