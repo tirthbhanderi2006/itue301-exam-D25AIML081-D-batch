@@ -1,7 +1,8 @@
-﻿const express = require("express");
+const express = require("express");
 const {
   createParcel,
   getMyParcels,
+  getAllParcels,
   cancelParcel,
   updateParcelStatus,
 } = require("../controllers/parcelController");
@@ -11,9 +12,10 @@ const validateParcel = require("../middleware/validateParcel");
 
 const router = express.Router();
 
-router.post("/", authGuard, authorize("customer"), validateParcel, createParcel);
-router.get("/my", authGuard, authorize("customer"), getMyParcels);
-router.patch("/:id/cancel", authGuard, authorize("customer"), cancelParcel);
-router.patch("/:id/status", authGuard, authorize("agent"), updateParcelStatus);
+router.get("/", authGuard, authorize("agent", "admin"), getAllParcels);
+router.post("/", authGuard, authorize("customer", "admin"), validateParcel, createParcel);
+router.get("/my", authGuard, authorize("customer", "admin"), getMyParcels);
+router.patch("/:id/cancel", authGuard, authorize("customer", "admin"), cancelParcel);
+router.patch("/:id/status", authGuard, authorize("agent", "admin"), updateParcelStatus);
 
 module.exports = router;

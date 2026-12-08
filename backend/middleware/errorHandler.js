@@ -1,4 +1,4 @@
-﻿const notFound = (req, res) => {
+const notFound = (req, res) => {
   res.status(404).json({
     success: false,
     message: `Route not found: ${req.method} ${req.originalUrl}`,
@@ -39,7 +39,14 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
-  const statusCode = err.statusCode || 500;
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON payload.",
+    });
+  }
+
+  const statusCode = err.statusCode || err.status || 500;
   return res.status(statusCode).json({
     success: false,
     message: err.message || "Internal server error.",

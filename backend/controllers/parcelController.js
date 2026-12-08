@@ -1,4 +1,4 @@
-﻿const Parcel = require("../models/Parcel");
+const Parcel = require("../models/Parcel");
 const Hub = require("../models/Hub");
 const parcelEvents = require("../events/parcelEvents");
 
@@ -16,9 +16,9 @@ const generateTrackingId = () => {
 
 const createParcel = async (req, res, next) => {
   try {
-    const { originHubId, destinationCity, weightKg, serviceType } = req.body;
+    const { originHubId, destinationCity, weightKg, serviceType } = req.body || {};
 
-    if (!originHubId) {
+    if (!originHubId || typeof originHubId !== "string" || originHubId.trim() === "") {
       return res.status(400).json({ success: false, message: "Origin hub is required." });
     }
 
@@ -78,6 +78,23 @@ const getMyParcels = async (req, res, next) => {
   }
 };
 
+const getAllParcels = async (req, res, next) => {
+  try {
+    const parcels = await Parcel.find()
+      .populate("originHubId", "name city")
+      .populate("customerId", "name email")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: parcels.length,
+      data: parcels,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const cancelParcel = async (req, res, next) => {
   try {
     const parcel = await Parcel.findById(req.params.id);
@@ -85,7 +102,7 @@ const cancelParcel = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "Parcel not found." });
     }
 
-    if (parcel.customerId.toString() !== req.user.id) {
+    if (parcel.customerId.toString() !== req.user.id && req.user.role !== "admin") {
       return res.status(403).json({
         success: false,
         message: "You can only cancel your own parcel.",
@@ -117,7 +134,10 @@ const STATUS_FLOW = ["booked", "in-transit", "out-for-delivery", "delivered"];
 
 const updateParcelStatus = async (req, res, next) => {
   try {
-    const { status: nextStatus } = req.body;
+    const { status: nextStatus } = req.body || {};
+    if (typeof nextStatus !== "string") {
+      return res.status(400).json({ success: false, message: "Invalid status value." });
+    }
     const parcel = await Parcel.findById(req.params.id);
 
     if (!parcel) {
@@ -144,7 +164,9 @@ const updateParcelStatus = async (req, res, next) => {
 
     parcel.status = nextStatus;
     await parcel.save();
-    const populated = await Parcel.findById(parcel._id).populate("originHubId", "name city");
+    const populated = await Parcel.findById(parcel._id)
+      .populate("originHubId", "name city")
+      .populate("customerId", "name email");
 
     return res.status(200).json({
       success: true,
@@ -156,4 +178,4 @@ const updateParcelStatus = async (req, res, next) => {
   }
 };
 
-module.exports = { createParcel, getMyParcels, cancelParcel, updateParcelStatus, computeCharge };
+module.exports = { createParcel, getMyParcels, getAllParcels, cancelParcel, updateParcelStatus, computeCharge };

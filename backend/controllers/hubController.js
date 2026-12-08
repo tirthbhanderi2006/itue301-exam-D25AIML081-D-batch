@@ -1,4 +1,4 @@
-﻿const NodeCache = require("node-cache");
+const NodeCache = require("node-cache");
 const Hub = require("../models/Hub");
 
 const hubCache = new NodeCache({ stdTTL: 60, checkperiod: 120 });
@@ -16,7 +16,7 @@ const getHubs = async (req, res, next) => {
       });
     }
 
-    const hubs = await Hub.find().sort({ name: 1 });
+    const hubs = await Hub.find().sort({ name: 1 }).lean();
     hubCache.set(HUBS_CACHE_KEY, hubs);
     res.set("X-Cache", "MISS");
     return res.status(200).json({
