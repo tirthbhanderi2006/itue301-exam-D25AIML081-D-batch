@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../api";
 import ParcelCard from "../components/ParcelCard";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +11,7 @@ const MyParcelsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [actionFeedback, setActionFeedback] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
 
@@ -24,7 +25,7 @@ const MyParcelsPage = () => {
       } catch (err) {
         if (err.response?.status === 401) {
           logout();
-          navigate("/");
+          navigate("/login");
           return;
         }
         if (err.response?.status === 403) {
@@ -55,7 +56,7 @@ const MyParcelsPage = () => {
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
-        navigate("/");
+        navigate("/login");
         return;
       }
       setActionFeedback({
@@ -67,16 +68,71 @@ const MyParcelsPage = () => {
     }
   };
 
-  const filteredParcels = statusFilter === "All"
-    ? parcels
-    : parcels.filter((p) => p.status === statusFilter);
+  const counts = {
+    All: parcels.length,
+    booked: parcels.filter((p) => p.status === "booked").length,
+    "in-transit": parcels.filter((p) => p.status === "in-transit").length,
+    "out-for-delivery": parcels.filter((p) => p.status === "out-for-delivery").length,
+    delivered: parcels.filter((p) => p.status === "delivered").length,
+    cancelled: parcels.filter((p) => p.status === "cancelled").length,
+  };
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredParcels = parcels.filter((p) => {
+    const matchesStatus = statusFilter === "All" || p.status === statusFilter;
+    const matchesQuery =
+      !normalizedQuery ||
+      p.trackingId.toLowerCase().includes(normalizedQuery) ||
+      p.destinationCity.toLowerCase().includes(normalizedQuery);
+    return matchesStatus && matchesQuery;
+  });
 
   return (
     <div className="page-container">
       <div className="page-header row-between">
         <div>
+          <span className="calc-kicker">Customer Shipments</span>
           <h1>My Parcels</h1>
-          <p>Track and manage your booked parcels.</p>
+          <p>Track delivery stages, filter by status, or cancel booked parcels.</p>
+        </div>
+        <Link to="/book" className="btn btn-primary btn-sm">
+          + Book New Parcel
+        </Link>
+      </div>
+
+      {!loading && !error && (
+        <div className="kpi-strip">
+          {[
+            { key: "All", label: "Total" },
+            { key: "booked", label: "Booked" },
+            { key: "in-transit", label: "In Transit" },
+            { key: "out-for-delivery", label: "Out for Delivery" },
+            { key: "delivered", label: "Delivered" },
+            { key: "cancelled", label: "Cancelled" },
+          ].map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`kpi-tile ${statusFilter === item.key ? "kpi-tile-active" : ""}`}
+              onClick={() => setStatusFilter(item.key)}
+            >
+              <span className="kpi-label">{item.label}</span>
+              <strong className="kpi-val tabular">{counts[item.key]}</strong>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="toolbar-row">
+        <div className="search-wrap">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by tracking ID or destination city..."
+            className="search-input"
+            aria-label="Search parcels"
+          />
         </div>
         <div className="filter-wrap">
           <label htmlFor="statusFilter">Filter by status</label>
@@ -108,7 +164,14 @@ const MyParcelsPage = () => {
 
       {!loading && !error && filteredParcels.length === 0 && (
         <div className="empty-state">
-          <p>No parcels found{statusFilter !== "All" ? ` for status "${statusFilter}"` : ""}.</p>
+          <p>
+            No parcels found{statusFilter !== "All" ? ` for status "${statusFilter}"` : ""}.
+          </p>
+          {parcels.length === 0 && (
+            <Link to="/book" className="btn btn-primary btn-sm">
+              Book your first parcel
+            </Link>
+          )}
         </div>
       )}
 

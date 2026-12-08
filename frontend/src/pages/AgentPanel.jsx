@@ -6,11 +6,11 @@ import { useAuth } from "../context/AuthContext";
 const STATUS_FLOW = ["booked", "in-transit", "out-for-delivery", "delivered"];
 
 const STATUS_LABELS = {
-  booked: { bg: "#e3f2fd", color: "#1565c0", label: "Booked" },
-  "in-transit": { bg: "#fff3e0", color: "#ef6c00", label: "In Transit" },
-  "out-for-delivery": { bg: "#f3e5f5", color: "#7b1fa2", label: "Out for Delivery" },
-  delivered: { bg: "#e8f5e9", color: "#2e7d32", label: "Delivered" },
-  cancelled: { bg: "#f5f5f5", color: "#616161", label: "Cancelled" },
+  booked: { bg: "#e6f0fa", color: "#155799", label: "Booked" },
+  "in-transit": { bg: "#fff3e0", color: "#c25900", label: "In Transit" },
+  "out-for-delivery": { bg: "#f3e8ff", color: "#6b21a8", label: "Out for Delivery" },
+  delivered: { bg: "#e6f4ea", color: "#1e6f3d", label: "Delivered" },
+  cancelled: { bg: "#f1f2f4", color: "#525866", label: "Cancelled" },
 };
 
 const getNextStatus = (currentStatus) => {
@@ -27,6 +27,7 @@ const AgentPanel = () => {
   const [agents, setAgents] = useState([]);
   const [selectedAgents, setSelectedAgents] = useState({});
   const [statusFilter, setStatusFilter] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState(null);
@@ -61,7 +62,7 @@ const AgentPanel = () => {
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
-        navigate("/");
+        navigate("/login");
         return;
       }
       setError(err.response?.data?.message || "Unable to load operations dashboard.");
@@ -79,7 +80,7 @@ const AgentPanel = () => {
         if (!active) return;
         if (err.response?.status === 401) {
           logout();
-          navigate("/");
+          navigate("/login");
           return;
         }
         setError(err.response?.data?.message || "Unable to load operations dashboard.");
@@ -108,7 +109,7 @@ const AgentPanel = () => {
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
-        navigate("/");
+        navigate("/login");
         return;
       }
       setFeedback({
@@ -142,7 +143,7 @@ const AgentPanel = () => {
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
-        navigate("/");
+        navigate("/login");
         return;
       }
       setFeedback({
@@ -170,7 +171,7 @@ const AgentPanel = () => {
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
-        navigate("/");
+        navigate("/login");
         return;
       }
       setFeedback({
@@ -182,25 +183,41 @@ const AgentPanel = () => {
     }
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredParcels = parcels.filter((p) => {
-    if (statusFilter === "All") return true;
-    if (statusFilter === "Unassigned") return !p.assignedAgentId;
-    return p.status === statusFilter;
+    const matchesStatus =
+      statusFilter === "All"
+        ? true
+        : statusFilter === "Unassigned"
+          ? !p.assignedAgentId
+          : p.status === statusFilter;
+    const matchesQuery =
+      !normalizedQuery ||
+      p.trackingId.toLowerCase().includes(normalizedQuery) ||
+      p.destinationCity.toLowerCase().includes(normalizedQuery) ||
+      (p.customerId?.name || "").toLowerCase().includes(normalizedQuery);
+    return matchesStatus && matchesQuery;
   });
+
+  const operationalHubs = hubs.filter((h) => h.isOperational).length;
+  const unassignedCount = parcels.filter((p) => !p.assignedAgentId && p.status !== "cancelled").length;
+  const activeCount = parcels.filter((p) => p.status !== "delivered" && p.status !== "cancelled").length;
+  const deliveredCount = parcels.filter((p) => p.status === "delivered").length;
 
   return (
     <div className="page-container">
       <div className="page-header row-between">
         <div>
+          <span className="calc-kicker">{isAdmin ? "Admin Control" : "Courier Dispatch"}</span>
           <h1>{isAdmin ? "Operations & Admin Panel" : "Agent Panel"}</h1>
           <p>
             {isAdmin
-              ? "Assign parcels to delivery agents, update parcel statuses, and manage hubs."
-              : "View parcels assigned to you, advance delivery statuses, and manage hubs."}
+              ? "Assign parcels to delivery agents, advance delivery stages, and toggle regional hubs."
+              : "Review deliveries assigned to you, advance shipment status, and manage hubs."}
           </p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={loadOperationsData} disabled={loading}>
-          {loading ? "Refreshing..." : "Refresh"}
+          {loading ? "Refreshing..." : "Refresh Data"}
         </button>
       </div>
 
@@ -215,6 +232,27 @@ const AgentPanel = () => {
 
       {!loading && !error && (
         <div className="ops-stack">
+          <div className="kpi-strip">
+            <div className="kpi-tile">
+              <span className="kpi-label">Hubs Online</span>
+              <strong className="kpi-val tabular">
+                {operationalHubs} / {hubs.length}
+              </strong>
+            </div>
+            <div className="kpi-tile">
+              <span className="kpi-label">{isAdmin ? "Total Parcels" : "Assigned to Me"}</span>
+              <strong className="kpi-val tabular">{parcels.length}</strong>
+            </div>
+            <div className="kpi-tile">
+              <span className="kpi-label">{isAdmin ? "Unassigned" : "Active Runs"}</span>
+              <strong className="kpi-val tabular">{isAdmin ? unassignedCount : activeCount}</strong>
+            </div>
+            <div className="kpi-tile">
+              <span className="kpi-label">Delivered</span>
+              <strong className="kpi-val tabular">{deliveredCount}</strong>
+            </div>
+          </div>
+
           <section className="panel-card">
             <div className="section-header">
               <h2>Hub Control ({hubs.length})</h2>
@@ -225,7 +263,9 @@ const AgentPanel = () => {
                 <div key={hub._id} className="hub-item">
                   <div className="hub-info">
                     <strong>{hub.name}</strong>
-                    <span className="muted">{hub.city} - {hub.pincode}</span>
+                    <span className="muted">
+                      {hub.city} · <span className="tabular">{hub.pincode}</span>
+                    </span>
                   </div>
                   <div className="hub-actions">
                     <span className={`status-pill ${hub.isOperational ? "hub-open" : "hub-closed"}`}>
@@ -252,6 +292,19 @@ const AgentPanel = () => {
                   {isAdmin ? `All Parcels (${filteredParcels.length})` : `My Assigned Deliveries (${filteredParcels.length})`}
                 </h2>
                 <p className="muted">Forward-only status flow: booked → in-transit → out-for-delivery → delivered</p>
+              </div>
+            </div>
+
+            <div className="toolbar-row">
+              <div className="search-wrap">
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search tracking ID, customer, or destination..."
+                  className="search-input"
+                  aria-label="Search operations parcels"
+                />
               </div>
               <div className="filter-wrap">
                 <label htmlFor="agentStatusFilter">Filter</label>
@@ -285,11 +338,12 @@ const AgentPanel = () => {
                 {filteredParcels.map((parcel) => {
                   const badge = STATUS_LABELS[parcel.status] || { bg: "#eee", color: "#333", label: parcel.status };
                   const nextStatus = getNextStatus(parcel.status);
+                  const stepIndex = STATUS_FLOW.indexOf(parcel.status);
                   const canAssign = isAdmin && parcel.status !== "cancelled";
                   return (
                     <div key={parcel._id} className="parcel-card">
                       <div className="parcel-card-header">
-                        <div>
+                        <div className="tracking-group">
                           <span className="tracking-id">{parcel.trackingId}</span>
                           {parcel.serviceType === "express" && <span className="express-tag">EXPRESS</span>}
                         </div>
@@ -297,6 +351,19 @@ const AgentPanel = () => {
                           {badge.label}
                         </span>
                       </div>
+
+                      {parcel.status !== "cancelled" && (
+                        <div className="mini-stepper">
+                          {STATUS_FLOW.map((step, idx) => (
+                            <span
+                              key={step}
+                              className={`step-bar ${idx <= stepIndex ? "step-bar-done" : ""}`}
+                              title={STATUS_LABELS[step].label}
+                            />
+                          ))}
+                        </div>
+                      )}
+
                       <div className="parcel-card-body">
                         <div className="parcel-detail">
                           <span className="detail-label">Customer</span>
@@ -312,7 +379,9 @@ const AgentPanel = () => {
                         </div>
                         <div className="parcel-detail">
                           <span className="detail-label">Weight / Charge</span>
-                          <span className="detail-value">{parcel.weightKg} kg · ₹{parcel.charge}</span>
+                          <span className="detail-value tabular">
+                            {parcel.weightKg} kg · ₹{parcel.charge}
+                          </span>
                         </div>
                         <div className="parcel-detail">
                           <span className="detail-label">Assigned Agent</span>

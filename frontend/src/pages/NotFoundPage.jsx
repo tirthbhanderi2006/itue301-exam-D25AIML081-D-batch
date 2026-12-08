@@ -1,9 +1,15 @@
-﻿const NotFoundPage = () => {
+﻿import { Link } from "react-router-dom";
+
+const NotFoundPage = () => {
   return (
     <div className="page-container">
       <div className="empty-state">
-        <h1 style={{ marginTop: 0, color: "#163a5f" }}>404 - Page Not Found</h1>
-        <p>The page you are looking for does not exist.</p>
+        <span className="calc-kicker">404 Error</span>
+        <h1>Page Not Found</h1>
+        <p className="muted">The page you requested does not exist or was moved.</p>
+        <Link to="/" className="btn btn-primary btn-sm">
+          Back to Overview
+        </Link>
       </div>
     </div>
   );

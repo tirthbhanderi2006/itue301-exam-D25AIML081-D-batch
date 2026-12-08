@@ -3,6 +3,7 @@ import { Suspense, lazy } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import NavBar from "./components/NavBar";
 import ProtectedRoute from "./components/ProtectedRoute";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import BookParcelPage from "./pages/BookParcelPage";
 import MyParcelsPage from "./pages/MyParcelsPage";
@@ -19,7 +20,8 @@ function App() {
           <NavBar />
           <main className="main-content">
             <Routes>
-              <Route path="/" element={<LoginPage />} />
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login" element={<LoginPage />} />
               <Route
                 path="/book"
                 element={
@@ -50,7 +52,10 @@ function App() {
             </Routes>
           </main>
           <footer className="footer">
-            <p>SwiftParcel Courier Booking & Tracking System | ITUE301 Set A</p>
+            <div className="footer-inner">
+              <span>SwiftParcel Courier Booking &amp; Tracking</span>
+              <span className="muted">ITUE301 · Set A</span>
+            </div>
           </footer>
         </div>
       </BrowserRouter>
